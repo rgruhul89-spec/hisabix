@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#08121F">
 <meta name="description" content="Hisabix: order, baki, cash and report app for small businesses.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Anek+Bangla:wght@400;500;600;700&family=Baloo+Da+2:wght@500;600;700&family=Poppins:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Anek+Bangla:wght@400;500;600;700&family=Baloo+Da+2:wght@500;600;700&family=Poppins:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600&display=swap">
 
 <style>
 /* layout of the newer screens (overridden by the files below) */
@@ -789,6 +789,7 @@ aside a .mi,aside a svg{display:inline-block;vertical-align:-3px;margin-right:10
 #ntf .li a{color:var(--acc);font-weight:600;text-decoration:none}
 #ntoast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 20px));z-index:61;background:#17202e;color:#fff;border-radius:12px;padding:12px 14px;cursor:pointer;border:0;text-align:left;font:inherit}
 </style>
+<style>@media(max-width:900px),(pointer:coarse){*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.08s!important}}</style>
 </head>
 <body class="locked">
 <div id="auth">
@@ -1778,8 +1779,33 @@ cap1("logout","click",function(){Object.keys(localStorage).forEach(function(k){i
 cap1("pwf","submit",function(e){if(!acc||!acc.sb)return false;e.preventDefault();e.stopImmediatePropagation();var m=$("pwm"),n=$("pwn").value;
  if(n.length<6||n!==$("pwn2").value){m.textContent="নতুন পাসওয়ার্ড ৬+ অক্ষর এবং দুটো একই হতে হবে।";return}
  sb.auth.signInWithPassword({email:acc.email,password:$("pwo").value}).then(async function(r){if(r.error){m.textContent="বর্তমান পাসওয়ার্ড ভুল।";return}r=await sb.auth.updateUser({password:n});m.textContent=r.error?"বদলানো যায়নি।":"পাসওয়ার্ড বদলানো হয়েছে।"})});
+/* Steadfast dashboard */
+var sfc=document.createElement("div");sfc.className="card";sfc.style.gridColumn="1/-1";var sfRows=null;
+var sfw=document.createElement("div");sfw.className="card";sfw.style.gridColumn="1/-1";sfw.innerHTML="<b>কুরিয়ার যুক্ত করুন</b>";
+[["steadfast","Steadfast",["API Key","Secret Key"]],["pathao","Pathao",["Client ID","Client Secret","Merchant email","Merchant password"]],["redx","RedX",["API Access Token"]]].forEach(function(cf){
+ var d=document.createElement("details"),id=cf[0];d.innerHTML="<summary>"+cf[1]+"</summary>"+cf[2].map(function(l){return'<input type="'+(/email/.test(l)?"email":"password")+'" placeholder="'+l+'" autocomplete="new-password">'}).join("")+'<button type="button" class="chip">Connect</button><div></div>';sfw.appendChild(d);
+ var i=d.querySelectorAll("input"),b=d.querySelector("button"),o=d.querySelector("div");
+ function row(label,v){var c=document.createElement("button");c.type="button";c.className="chip";c.textContent=label+" কপি করুন";c.onclick=function(){navigator.clipboard.writeText(v).then(function(){note(label+" কপি হয়েছে")},function(){prompt(label,v)})};o.appendChild(c)}
+ b.onclick=async function(){var v=Array.from(i,function(x){return x.value.trim()});if(v.indexOf("")>=0){o.textContent="সব ঘর পূরণ করুন।";return}b.disabled=true;o.textContent="যাচাই হচ্ছে…";
+  try{var r=await sb.rpc("set_api_key",{p:id,k:v[0],s:id==="pathao"?JSON.stringify({cs:v[1],u:v[2],p:v[3]}):v[1]||""});if(r.error)throw{m:"সেভ হয়নি।"};
+   var j=await call({action:"courier",codes:[]});if((j.errors||[]).indexOf(cf[1])>=0)throw{m:"তথ্য মেলেনি। আবার কপি করে বসান।"};
+   var t=Array.from(crypto.getRandomValues(new Uint8Array(24)),function(n){return n.toString(16).padStart(2,"0")}).join("");
+   r=await sb.rpc("set_api_key",{p:id+"_hook",k:t,s:""});if(r.error)throw{m:"সেভ হয়নি।"};
+   i.forEach(function(x){x.value=""});o.innerHTML="<p>✅ যুক্ত হয়েছে। "+cf[1]+" panel-এর Webhook পেজে নিচেরটা বসিয়ে Save দিন।</p>";
+   var url=C.url+"/functions/v1/swift-worker?u="+acc.id+(id==="steadfast"?"":"&c="+id);
+   if(id==="redx")row("Callback URL",url+"&t="+t);else{row("Callback URL",url);row(id==="pathao"?"Secret":"Auth Token",t)}
+   if(id==="steadfast")call({action:"sfsync"}).then(sfLoad,function(){})}
+  catch(e){o.textContent=e.m||"যুক্ত হয়নি।"}b.disabled=false}});
+function sfDraw(){var h=$("home");if(!h||!sfRows)return;var t=function(n){return"৳"+Math.round(n).toLocaleString("en-IN")},d=[0,0,0],p=[0,0],r=0;
+ sfRows.forEach(function(x){var s=x.status||"";if(/^(delivered|partial_deliver|paid)/.test(s)){d[0]++;d[1]+=+x.cod;d[2]+=+x.charge}else if(/cancel|return|failed/.test(s))r++;else{p[0]++;p[1]+=+x.cod}});
+ var by={Steadfast:0,Pathao:0,RedX:0};sfRows.forEach(function(x){by[/^pt:/.test(x.cid)?"Pathao":/^rx:/.test(x.cid)?"RedX":"Steadfast"]++});sfc.innerHTML="<b>কুরিয়ার হিসাব</b><p>Steadfast: "+by.Steadfast+" | Pathao: "+by.Pathao+" | RedX: "+by.RedX+"</p><p>মোট পার্সেল: "+sfRows.length+" | ডেলিভারড: "+d[0]+" | পেন্ডিং: "+p[0]+" | রিটার্ন/ক্যানসেল: "+r+"</p><p>ডেলিভারড COD: <b>"+t(d[1])+"</b><br>ডেলিভারি চার্জ: <b>"+t(d[2])+"</b><br>চার্জ বাদে মোট: <b>"+t(d[1]-d[2])+"</b><br>পেন্ডিং COD: <b>"+t(p[1])+"</b></p>";
+ var b=document.createElement("button");b.type="button";b.className="chip";b.textContent="পুরোনো পেমেন্ট ডাটা আনুন";b.onclick=async function(){b.disabled=true;try{var j=await call({action:"sfsync"});note(j.n+" টি পার্সেল এসেছে");sfLoad()}catch(e){note(e.m||"আনা যায়নি")}b.disabled=false};sfc.appendChild(b);
+ if(sfc.parentNode!==h)h.prepend(sfc);if(sfw.parentNode!==h)sfc.after(sfw);
+ if(sfRows.length)document.querySelectorAll("button").forEach(function(x){if(/^\+\s*(Sale|New Order)$/i.test(x.textContent.trim()))x.style.display="none"})}
+async function sfLoad(){if(!acc||!acc.sb||document.hidden)return;var a=[],i=0,q;do{q=await sb.from("sf_orders").select("cid,cod,charge,status").order("cid").range(i,i+999);if(q.error)return;a=a.concat(q.data);i+=1000}while(q.data.length===1000);sfRows=a;sfDraw()}
+setTimeout(sfLoad,1500);setInterval(sfLoad,30000);window.addEventListener("hashchange",sfDraw);
 /* API key vault */
-var box=document.createElement("div");box.className="card";box.innerHTML='<b>API Key Vault</b><select id="kp"><option>steadfast</option><option>pathao</option><option>redx</option><option>meta_ads</option></select><input id="kk" type="password" placeholder="API key / token" autocomplete="off"><input id="ks" type="password" placeholder="Secret key (থাকলে)" autocomplete="off"><button type="button" id="kb" class="chip">Save</button><div id="kl"></div>';
+var box=document.createElement("div");box.className="card";box.innerHTML='<b>API Key Vault</b><select id="kp"><option>steadfast</option><option>pathao</option><option>redx</option><option>meta_ads</option><option value="steadfast_hook">steadfast webhook token</option></select><input id="kk" type="password" placeholder="API key / token" autocomplete="off"><input id="ks" type="password" placeholder="Secret key (থাকলে)" autocomplete="off"><button type="button" id="kb" class="chip">Save</button><div id="kl"></div>';
 $("pwf").parentNode.appendChild(box);
 async function keys(){var r=await sb.rpc("my_api_keys");$("kl").textContent=r.error?"":r.data.map(function(x){return x.provider+" "+x.hint}).join(" | ")}
 $("kb").addEventListener("click",async function(){if(!$("kk").value.trim())return;var r=await sb.rpc("set_api_key",{p:$("kp").value,k:$("kk").value.trim(),s:$("kp").value==="pathao"?JSON.stringify({cs:$("ks").value.trim(),u:$("pu").value.trim(),p:$("pp").value}):$("ks").value.trim()});if(r.error){$("kl").textContent="সেভ হয়নি।";return}$("kk").value=$("ks").value=$("pp").value="";keys()});
